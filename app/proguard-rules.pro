@@ -1,0 +1,1 @@
+-keep class com.grandpa.clockwidget.** { *; }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">爷爷大字日历</string>
+    <string name="widget_name">大字阴历阳历天气卡片</string>
+    <string name="widget_description">适配鸿蒙4.2的超大字时间、阳历、阴历与天气桌面卡片，支持透明白字立体阴影同款样式与自定义字号</string>
+</resources>
