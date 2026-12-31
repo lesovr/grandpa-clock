@@ -1,14 +1,22 @@
 package com.grandpa.clockwidget
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
+/**
+ * 优先使用中国中央气象台 (nmc.cn) 国内官方实况数据（与华为天气/中国天气网最接近），
+ * 若接口波动或未匹配到站号，自动无缝回退到 Open-Meteo。
+ */
 object WeatherRepository {
 
     data class CityOption(val name: String, val lat: Double, val lon: Double)
+
+    private val nmcStationCache = ConcurrentHashMap<String, String>()
 
     val PRESET_CITIES = listOf(
         CityOption("枣阳", 32.1286, 112.7581),
@@ -50,6 +58,110 @@ object WeatherRepository {
     )
 
     fun fetchWeatherSummary(cityName: String, lat: Double, lon: Double): String? {
+        // 1. 优先尝试中国中央气象台 (nmc.cn) 国内实况源
+        fetchFromNmc(cityName)?.let { return it }
+        // 2. 兜底 Open-Meteo
+        return fetchFromOpenMeteo(cityName, lat, lon)
+    }
+
+    private fun fetchFromNmc(cityName: String): String? {
+        return try {
+            val clean = cityName.trim().removeSuffix("市").removeSuffix("县").removeSuffix("区")
+            val stationId = findNmcStationId(clean) ?: return null
+            val urlStr = "https://www.nmc.cn/rest/weather?stationid=$stationId&_=${System.currentTimeMillis()}"
+            val jsonStr = httpGet(urlStr) ?: return null
+            val root = JSONObject(jsonStr)
+            val data = root.optJSONObject("data") ?: return null
+            val real = data.optJSONObject("real") ?: return null
+            val weatherObj = real.optJSONObject("weather") ?: return null
+
+            val tempRaw = weatherObj.optDouble("temperature", 9999.0)
+            if (tempRaw > 100.0 || tempRaw < -100.0) return null
+            val tempNow = tempRaw.roundToInt()
+
+            var info = weatherObj.optString("info", "").trim()
+            if (info.isEmpty() || info == "9999") info = "多云"
+
+            // 解析今日最高/最低气温
+            var maxTemp: Int? = null
+            var minTemp: Int? = null
+            val predict = data.optJSONObject("predict")
+            val details = predict?.optJSONArray("detail")
+            if (details != null && details.length() > 0) {
+                val today = details.getJSONObject(0)
+                val dayTemp = today.optJSONObject("day")?.optJSONObject("weather")?.optString("temperature", "")?.toDoubleOrNull()
+                val nightTemp = today.optJSONObject("night")?.optJSONObject("weather")?.optString("temperature", "")?.toDoubleOrNull()
+                val valid = listOfNotNull(dayTemp, nightTemp).filter { it in -90.0..90.0 }
+                if (valid.size == 2) {
+                    maxTemp = valid.max().roundToInt()
+                    minTemp = valid.min().roundToInt()
+                }
+            }
+
+            // 如果 predict 第一天白天已过期（出现 9999），尝试从 tempchart 兜底今日高低温
+            if (maxTemp == null || minTemp == null) {
+                val chart = data.optJSONArray("tempchart")
+                if (chart != null && chart.length() > 0) {
+                    for (i in 0 until minOf(chart.length(), 8)) {
+                        val item = chart.getJSONObject(i)
+                        val hi = item.optDouble("max_temp", 9999.0)
+                        val lo = item.optDouble("min_temp", 9999.0)
+                        if (hi in -90.0..90.0 && lo in -90.0..90.0) {
+                            maxTemp = hi.roundToInt()
+                            minTemp = lo.roundToInt()
+                            break
+                        }
+                    }
+                }
+            }
+
+            if (maxTemp != null && minTemp != null) {
+                "$cityName $info ${tempNow}° (${minTemp}°~${maxTemp}°)"
+            } else {
+                "$cityName $info ${tempNow}°"
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun findNmcStationId(cleanCity: String): String? {
+        nmcStationCache[cleanCity]?.let { return it }
+
+        // 先查湖北省（优先秒出枣阳、襄阳、武汉），再遍历全国省份
+        val priorityProvinces = mutableListOf("AHB")
+        val allProvincesJson = httpGet("https://www.nmc.cn/rest/province/all")
+        if (allProvincesJson != null) {
+            try {
+                val arr = JSONArray(allProvincesJson)
+                for (i in 0 until arr.length()) {
+                    val code = arr.getJSONObject(i).optString("code", "")
+                    if (code.isNotEmpty() && code !in priorityProvinces) {
+                        priorityProvinces.add(code)
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+
+        for (provCode in priorityProvinces) {
+            val citiesJson = httpGet("https://www.nmc.cn/rest/province/$provCode") ?: continue
+            try {
+                val arr = JSONArray(citiesJson)
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val name = obj.optString("city", "").trim()
+                    val code = obj.optString("code", "").trim()
+                    if (code.isNotEmpty() && (name == cleanCity || name.removeSuffix("市").removeSuffix("县").removeSuffix("区") == cleanCity)) {
+                        nmcStationCache[cleanCity] = code
+                        return code
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        return null
+    }
+
+    private fun fetchFromOpenMeteo(cityName: String, lat: Double, lon: Double): String? {
         return try {
             val urlStr = "https://api.open-meteo.com/v1/forecast" +
                 "?latitude=$lat&longitude=$lon" +
@@ -77,9 +189,7 @@ object WeatherRepository {
         val clean = rawQuery.trim()
         if (clean.isEmpty()) return null
         val stripped = clean.removeSuffix("市").removeSuffix("县").removeSuffix("区")
-        // 1. 先查内置常用列表（如“枣阳市”->“枣阳”）
         PRESET_CITIES.firstOrNull { it.name == clean || it.name == stripped }?.let { return it }
-        // 2. 再用原词和去掉后缀后的词在线检索
         val candidates = listOf(clean, stripped).distinct().filter { it.isNotEmpty() }
         for (q in candidates) {
             queryGeocoding(q)?.let { return it }
@@ -106,8 +216,9 @@ object WeatherRepository {
         val conn = URL(urlStr).openConnection() as HttpURLConnection
         return try {
             conn.requestMethod = "GET"
-            conn.connectTimeout = 8000
-            conn.readTimeout = 8000
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36")
+            conn.connectTimeout = 6000
+            conn.readTimeout = 6000
             if (conn.responseCode == 200) conn.inputStream.bufferedReader().use { it.readText() } else null
         } finally {
             conn.disconnect()

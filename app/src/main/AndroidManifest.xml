@@ -5,9 +5,12 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Android 11+ / 鸿蒙 4.2 包可见性声明，用于点击卡片直接跳转系统自带时钟、日历、天气 -->
+    <!-- 允许查询桌面可启动应用，用于精准匹配鸿蒙 4.2 新版华为天气、时钟、日历 -->
     <queries>
         <package android:name="com.huawei.android.totemweather" />
+        <package android:name="com.huawei.hmsapp.totemweather" />
+        <package android:name="com.huawei.hmos.weather" />
+        <package android:name="com.huawei.ohos.totemweather" />
         <package android:name="com.hihonor.android.totemweather" />
         <package android:name="com.huawei.deskclock" />
         <package android:name="com.android.deskclock" />
@@ -16,11 +19,11 @@
         <package android:name="com.android.calendar" />
         <package android:name="com.huawei.hmos.calendar" />
         <intent>
-            <action android:name="android.intent.action.SHOW_ALARMS" />
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
         <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.APP_CALENDAR" />
+            <action android:name="android.intent.action.SHOW_ALARMS" />
         </intent>
     </queries>
 

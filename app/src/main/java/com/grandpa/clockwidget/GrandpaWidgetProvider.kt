@@ -69,15 +69,63 @@ class GrandpaWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun resolveAppIntent(context: Context, packages: List<String>, fallback: Intent): Intent {
+        private fun resolveAppIntent(
+            context: Context,
+            preferredPackages: List<String>,
+            labelKeywords: List<String>,
+            pkgKeywords: List<String>,
+            fallback: Intent
+        ): Intent {
             val pm = context.packageManager
-            for (pkg in packages) {
+            // 1. 先按已知官方包名直连
+            for (pkg in preferredPackages) {
                 val launch = pm.getLaunchIntentForPackage(pkg)
                 if (launch != null) {
-                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
                     return launch
                 }
             }
+            // 2. 动态扫描已安装桌面应用（适配鸿蒙 4.2 新版华为天气/时钟/日历换包名）
+            try {
+                val mainIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val apps = pm.queryIntentActivities(mainIntent, 0)
+                val selfPkg = context.packageName
+
+                fun matchScore(pkg: String, label: String): Int {
+                    if (pkg == selfPkg) return -1
+                    val lowerPkg = pkg.lowercase()
+                    val isHuawei = lowerPkg.startsWith("com.huawei.") || lowerPkg.startsWith("com.hihonor.") || lowerPkg.startsWith("com.ohos.")
+                    val labelExact = labelKeywords.any { label.equals(it, ignoreCase = true) }
+                    val labelHit = labelKeywords.any { label.contains(it, ignoreCase = true) }
+                    val pkgHit = pkgKeywords.any { lowerPkg.contains(it) }
+                    if (!labelHit && !pkgHit) return -1
+                    var score = 0
+                    if (isHuawei) score += 100
+                    if (labelExact) score += 50
+                    if (pkgHit) score += 20
+                    if (labelHit) score += 10
+                    return score
+                }
+
+                val best = apps
+                    .map { info ->
+                        val pkg = info.activityInfo.packageName
+                        val label = info.loadLabel(pm)?.toString()?.trim() ?: ""
+                        Pair(info, matchScore(pkg, label))
+                    }
+                    .filter { it.second > 0 }
+                    .maxByOrNull { it.second }
+                    ?.first
+
+                if (best != null) {
+                    return Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_LAUNCHER)
+                        component = ComponentName(best.activityInfo.packageName, best.activityInfo.name)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                    }
+                }
+            } catch (_: Exception) {}
+
             fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             return fallback
         }
@@ -87,6 +135,8 @@ class GrandpaWidgetProvider : AppWidgetProvider() {
             return resolveAppIntent(
                 context,
                 listOf("com.huawei.deskclock", "com.android.deskclock", "com.huawei.hmos.clock"),
+                listOf("时钟", "闹钟", "Clock"),
+                listOf("deskclock", "clock"),
                 fallback
             )
         }
@@ -98,6 +148,8 @@ class GrandpaWidgetProvider : AppWidgetProvider() {
             return resolveAppIntent(
                 context,
                 listOf("com.huawei.calendar", "com.android.calendar", "com.huawei.hmos.calendar"),
+                listOf("日历", "Calendar"),
+                listOf("calendar"),
                 fallback
             )
         }
@@ -106,7 +158,15 @@ class GrandpaWidgetProvider : AppWidgetProvider() {
             val fallback = Intent(context, MainActivity::class.java)
             return resolveAppIntent(
                 context,
-                listOf("com.huawei.android.totemweather", "com.hihonor.android.totemweather"),
+                listOf(
+                    "com.huawei.android.totemweather",
+                    "com.huawei.hmsapp.totemweather",
+                    "com.huawei.hmos.weather",
+                    "com.huawei.ohos.totemweather",
+                    "com.hihonor.android.totemweather"
+                ),
+                listOf("天气", "华为天气", "Weather"),
+                listOf("totemweather", "weather"),
                 fallback
             )
         }
