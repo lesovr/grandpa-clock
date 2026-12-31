@@ -11,7 +11,7 @@
     android:paddingEnd="12dp"
     android:paddingBottom="8dp">
 
-    <!-- 左侧：超大白字实时时钟（点击打开设置） -->
+    <!-- 左侧：超大白字实时时钟（点击跳转手机自带时钟/闹钟） -->
     <LinearLayout
         android:id="@+id/layout_clock_area"
         android:layout_width="wrap_content"
@@ -37,7 +37,7 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- 中间：图片同款细竖分隔线 -->
+    <!-- 中间：细竖分隔线 -->
     <ImageView
         android:id="@+id/iv_divider"
         android:layout_width="1.5dp"
@@ -47,64 +47,77 @@
         android:background="#B3FFFFFF"
         android:contentDescription="@null" />
 
-    <!-- 右侧：阳历、阴历、天气（点击天气刷新） -->
+    <!-- 右侧：上半部分日期跳系统日历，下半部分天气跳系统天气 -->
     <LinearLayout
-        android:id="@+id/layout_weather_area"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:gravity="center_vertical"
         android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/tv_solar_date"
+        <LinearLayout
+            android:id="@+id/layout_date_area"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:includeFontPadding="false"
-            android:shadowColor="#CC000000"
-            android:shadowDx="0"
-            android:shadowDy="1.5"
-            android:shadowRadius="4"
-            android:singleLine="true"
-            android:text="12月30日 星期三"
-            android:textColor="#FFFFFF"
-            android:textSize="21sp"
-            android:textStyle="bold" />
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/tv_lunar_date"
+            <TextView
+                android:id="@+id/tv_solar_date"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:shadowColor="#CC000000"
+                android:shadowDx="0"
+                android:shadowDy="1.5"
+                android:shadowRadius="4"
+                android:singleLine="true"
+                android:text="12月30日 星期三"
+                android:textColor="#FFFFFF"
+                android:textSize="21sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_lunar_date"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:shadowColor="#CC000000"
+                android:shadowDx="0"
+                android:shadowDy="1.5"
+                android:shadowRadius="4"
+                android:singleLine="true"
+                android:text="农历 冬月廿二"
+                android:textColor="#FFFFFF"
+                android:textSize="21sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/layout_weather_area"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="5dp"
-            android:ellipsize="end"
-            android:includeFontPadding="false"
-            android:shadowColor="#CC000000"
-            android:shadowDx="0"
-            android:shadowDy="1.5"
-            android:shadowRadius="4"
-            android:singleLine="true"
-            android:text="农历 冬月廿二"
-            android:textColor="#FFFFFF"
-            android:textSize="21sp"
-            android:textStyle="bold" />
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/tv_weather"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
-            android:ellipsize="end"
-            android:includeFontPadding="false"
-            android:shadowColor="#CC000000"
-            android:shadowDx="0"
-            android:shadowDy="1.5"
-            android:shadowRadius="4"
-            android:singleLine="true"
-            android:text="北京 晴 18° (9°~20°)"
-            android:textColor="#FFFFFF"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            <TextView
+                android:id="@+id/tv_weather"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:shadowColor="#CC000000"
+                android:shadowDx="0"
+                android:shadowDy="1.5"
+                android:shadowRadius="4"
+                android:singleLine="true"
+                android:text="枣阳 晴 12° (3°~15°)"
+                android:textColor="#FFFFFF"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
 
 </LinearLayout>

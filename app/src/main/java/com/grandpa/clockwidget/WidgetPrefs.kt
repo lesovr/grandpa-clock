@@ -6,7 +6,8 @@ object WidgetPrefs {
     private const val PREF_NAME = "grandpa_clock_widget_prefs"
 
     const val LAYOUT_SPLIT = 0    // 图片同款：左右分栏 + 竖分隔线
-    const val LAYOUT_STACKED = 1  // 上下满宽
+    const val LAYOUT_STACKED = 1  // 上下左对齐
+    const val LAYOUT_CENTERED = 2 // 上下居中
 
     const val THEME_TRANSPARENT = 0 // 图片同款：透明无底框 + 立体白字
     const val THEME_DARK = 1
@@ -32,12 +33,12 @@ object WidgetPrefs {
     fun getWeatherSizeSp(context: Context): Float = prefs(context).getFloat(KEY_WEATHER_SP, 20f)
     fun getTheme(context: Context): Int = prefs(context).getInt(KEY_THEME, THEME_TRANSPARENT)
 
-    fun getCityName(context: Context): String = prefs(context).getString(KEY_CITY_NAME, "北京") ?: "北京"
+    fun getCityName(context: Context): String = prefs(context).getString(KEY_CITY_NAME, "枣阳") ?: "枣阳"
     fun getCityLat(context: Context): Double = java.lang.Double.longBitsToDouble(
-        prefs(context).getLong(KEY_CITY_LAT, java.lang.Double.doubleToRawLongBits(39.9042))
+        prefs(context).getLong(KEY_CITY_LAT, java.lang.Double.doubleToRawLongBits(32.1286))
     )
     fun getCityLon(context: Context): Double = java.lang.Double.longBitsToDouble(
-        prefs(context).getLong(KEY_CITY_LON, java.lang.Double.doubleToRawLongBits(116.4074))
+        prefs(context).getLong(KEY_CITY_LON, java.lang.Double.doubleToRawLongBits(112.7581))
     )
 
     fun getCachedWeatherText(context: Context): String =

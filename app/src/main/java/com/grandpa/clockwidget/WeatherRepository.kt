@@ -11,13 +11,15 @@ object WeatherRepository {
     data class CityOption(val name: String, val lat: Double, val lon: Double)
 
     val PRESET_CITIES = listOf(
+        CityOption("枣阳", 32.1286, 112.7581),
+        CityOption("襄阳", 32.0089, 112.1225),
+        CityOption("武汉", 30.5928, 114.3055),
         CityOption("北京", 39.9042, 116.4074),
         CityOption("上海", 31.2304, 121.4737),
         CityOption("广州", 23.1291, 113.2644),
         CityOption("深圳", 22.5431, 114.0579),
         CityOption("成都", 30.5728, 104.0668),
         CityOption("杭州", 30.2741, 120.1551),
-        CityOption("武汉", 30.5928, 114.3055),
         CityOption("南京", 32.0603, 118.7969),
         CityOption("西安", 34.3416, 108.9398),
         CityOption("重庆", 29.4316, 106.9123),
@@ -71,16 +73,30 @@ object WeatherRepository {
         }
     }
 
-    fun searchCityByName(query: String): CityOption? {
+    fun searchCityByName(rawQuery: String): CityOption? {
+        val clean = rawQuery.trim()
+        if (clean.isEmpty()) return null
+        val stripped = clean.removeSuffix("市").removeSuffix("县").removeSuffix("区")
+        // 1. 先查内置常用列表（如“枣阳市”->“枣阳”）
+        PRESET_CITIES.firstOrNull { it.name == clean || it.name == stripped }?.let { return it }
+        // 2. 再用原词和去掉后缀后的词在线检索
+        val candidates = listOf(clean, stripped).distinct().filter { it.isNotEmpty() }
+        for (q in candidates) {
+            queryGeocoding(q)?.let { return it }
+        }
+        return null
+    }
+
+    private fun queryGeocoding(query: String): CityOption? {
         return try {
-            val encoded = URLEncoder.encode(query.trim(), "UTF-8")
+            val encoded = URLEncoder.encode(query, "UTF-8")
             val urlStr = "https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=1&language=zh&format=json"
             val jsonStr = httpGet(urlStr) ?: return null
             val root = JSONObject(jsonStr)
             val results = root.optJSONArray("results") ?: return null
             if (results.length() == 0) return null
             val first = results.getJSONObject(0)
-            CityOption(first.optString("name", query.trim()), first.getDouble("latitude"), first.getDouble("longitude"))
+            CityOption(first.optString("name", query), first.getDouble("latitude"), first.getDouble("longitude"))
         } catch (_: Exception) {
             null
         }

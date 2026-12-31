@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
+import android.provider.AlarmClock
 import android.util.TypedValue
 import android.widget.RemoteViews
 import kotlinx.coroutines.CoroutineScope
@@ -67,27 +69,70 @@ class GrandpaWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        private fun resolveAppIntent(context: Context, packages: List<String>, fallback: Intent): Intent {
+            val pm = context.packageManager
+            for (pkg in packages) {
+                val launch = pm.getLaunchIntentForPackage(pkg)
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    return launch
+                }
+            }
+            fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return fallback
+        }
+
+        private fun buildClockIntent(context: Context): Intent {
+            val fallback = Intent(AlarmClock.ACTION_SHOW_ALARMS)
+            return resolveAppIntent(
+                context,
+                listOf("com.huawei.deskclock", "com.android.deskclock", "com.huawei.hmos.clock"),
+                fallback
+            )
+        }
+
+        private fun buildCalendarIntent(context: Context): Intent {
+            val fallback = Intent(Intent.ACTION_VIEW).apply {
+                data = Uri.parse("content://com.android.calendar/time/${System.currentTimeMillis()}")
+            }
+            return resolveAppIntent(
+                context,
+                listOf("com.huawei.calendar", "com.android.calendar", "com.huawei.hmos.calendar"),
+                fallback
+            )
+        }
+
+        private fun buildWeatherIntent(context: Context): Intent {
+            val fallback = Intent(context, MainActivity::class.java)
+            return resolveAppIntent(
+                context,
+                listOf("com.huawei.android.totemweather", "com.hihonor.android.totemweather"),
+                fallback
+            )
+        }
+
         private fun updateWidgetView(
             context: Context,
             appWidgetManager: AppWidgetManager,
             appWidgetId: Int
         ) {
             val layoutMode = WidgetPrefs.getLayoutMode(context)
-            val layoutRes = if (layoutMode == WidgetPrefs.LAYOUT_STACKED) {
-                R.layout.widget_grandpa_stacked
-            } else {
-                R.layout.widget_grandpa_split
+            val layoutRes = when (layoutMode) {
+                WidgetPrefs.LAYOUT_STACKED -> R.layout.widget_grandpa_stacked
+                WidgetPrefs.LAYOUT_CENTERED -> R.layout.widget_grandpa_centered
+                else -> R.layout.widget_grandpa_split
             }
             val views = RemoteViews(context.packageName, layoutRes)
 
             val today = LocalDate.now()
             val lunar = LunarCalendar.fromSolar(today)
-            val solarText = if (layoutMode == WidgetPrefs.LAYOUT_STACKED) {
+            val isFullRow = layoutMode != WidgetPrefs.LAYOUT_SPLIT
+            val solarText = if (isFullRow) {
                 LunarCalendar.formatSolarFull(today)
             } else {
                 LunarCalendar.formatSolarCompact(today)
             }
-            val lunarText = if (layoutMode == WidgetPrefs.LAYOUT_STACKED) {
+            val lunarText = if (isFullRow) {
                 lunar.formatFull()
             } else {
                 lunar.formatCompact()
@@ -139,7 +184,6 @@ class GrandpaWidgetProvider : AppWidgetProvider() {
                     }
                 }
                 else -> {
-                    // 图片同款：透明背景 + 纯白立体阴影字体 + 半透明白竖线
                     views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_transparent)
                     views.setTextColor(R.id.tc_time, Color.parseColor("#FFFFFF"))
                     views.setTextColor(R.id.tv_solar_date, Color.parseColor("#FFFFFF"))
@@ -151,23 +195,26 @@ class GrandpaWidgetProvider : AppWidgetProvider() {
                 }
             }
 
-            // 点击时间区打开设置
-            val settingsIntent = Intent(context, MainActivity::class.java)
-            val settingsPending = PendingIntent.getActivity(
-                context, 1001, settingsIntent,
+            // 1. 点击时间 -> 跳转手机自带时钟/闹钟
+            val clockPending = PendingIntent.getActivity(
+                context, 2001, buildClockIntent(context),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            views.setOnClickPendingIntent(R.id.layout_clock_area, settingsPending)
+            views.setOnClickPendingIntent(R.id.layout_clock_area, clockPending)
 
-            // 点击天气/信息区刷新天气
-            val refreshIntent = Intent(context, GrandpaWidgetProvider::class.java).apply {
-                action = ACTION_REFRESH_WEATHER
-            }
-            val refreshPending = PendingIntent.getBroadcast(
-                context, 1002, refreshIntent,
+            // 2. 点击阳历/阴历 -> 跳转手机自带日历
+            val calendarPending = PendingIntent.getActivity(
+                context, 2002, buildCalendarIntent(context),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            views.setOnClickPendingIntent(R.id.layout_weather_area, refreshPending)
+            views.setOnClickPendingIntent(R.id.layout_date_area, calendarPending)
+
+            // 3. 点击天气 -> 跳转手机自带华为天气
+            val weatherPending = PendingIntent.getActivity(
+                context, 2003, buildWeatherIntent(context),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.layout_weather_area, weatherPending)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }

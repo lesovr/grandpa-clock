@@ -210,7 +210,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="左右分栏（图片同款）"
+                android:text="左右分栏"
                 android:textSize="17sp" />
 
             <RadioButton
@@ -218,7 +218,15 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="上下满宽（更大字号）"
+                android:text="上下左对齐"
+                android:textSize="17sp" />
+
+            <RadioButton
+                android:id="@+id/rb_layout_centered"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="上下居中"
                 android:textSize="17sp" />
         </RadioGroup>
 
@@ -432,7 +440,7 @@
             android:padding="12dp"
             android:text="小贴士：
 • 卡片会自动继承鸿蒙 4.2 系统当前设置的圆润字体，只要爷爷手机已启用图中字体，卡片就会保持完全一致的字形。
-• 点击桌面卡片左侧时间可随时打开本设置页；点击右侧天气可立即刷新。
+• 点击桌面卡片的【时间】直达手机自带时钟，点【阳历/阴历】直达系统日历，点【天气】直达华为天气；需要改字号时直接点桌面上的「爷爷大字日历」图标即可。
 • 添加卡片：桌面双指捏合 → 服务卡片 → 滑到底部「窗口小工具」→ 找到「爷爷大字日历」。"
             android:textColor="#334155"
             android:textSize="15sp"

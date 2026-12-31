@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -32,9 +33,9 @@ class MainActivity : AppCompatActivity() {
     private var dateSp = 21f
     private var weatherSp = 20f
     private var selectedTheme = WidgetPrefs.THEME_TRANSPARENT
-    private var cityName = "北京"
-    private var cityLat = 39.9042
-    private var cityLon = 116.4074
+    private var cityName = "枣阳"
+    private var cityLat = 32.1286
+    private var cityLon = 112.7581
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
@@ -111,13 +112,17 @@ class MainActivity : AppCompatActivity() {
     private fun setupControls() {
         val rgLayout = findViewById<RadioGroup>(R.id.rg_layout)
         rgLayout.check(
-            if (layoutMode == WidgetPrefs.LAYOUT_STACKED) R.id.rb_layout_stacked else R.id.rb_layout_split
+            when (layoutMode) {
+                WidgetPrefs.LAYOUT_STACKED -> R.id.rb_layout_stacked
+                WidgetPrefs.LAYOUT_CENTERED -> R.id.rb_layout_centered
+                else -> R.id.rb_layout_split
+            }
         )
         rgLayout.setOnCheckedChangeListener { _, checkedId ->
-            layoutMode = if (checkedId == R.id.rb_layout_stacked) {
-                WidgetPrefs.LAYOUT_STACKED
-            } else {
-                WidgetPrefs.LAYOUT_SPLIT
+            layoutMode = when (checkedId) {
+                R.id.rb_layout_stacked -> WidgetPrefs.LAYOUT_STACKED
+                R.id.rb_layout_centered -> WidgetPrefs.LAYOUT_CENTERED
+                else -> WidgetPrefs.LAYOUT_SPLIT
             }
             updatePreview()
         }
@@ -248,9 +253,15 @@ class MainActivity : AppCompatActivity() {
         val lunar = LunarCalendar.fromSolar(today)
         val weatherStr = "$cityName 晴 18° (9°~20°)"
 
-        val isStacked = layoutMode == WidgetPrefs.LAYOUT_STACKED
+        val isStacked = layoutMode != WidgetPrefs.LAYOUT_SPLIT
+        val isCentered = layoutMode == WidgetPrefs.LAYOUT_CENTERED
         previewSplitRoot.visibility = if (isStacked) View.GONE else View.VISIBLE
         previewStackedRoot.visibility = if (isStacked) View.VISIBLE else View.GONE
+        val alignGravity = if (isCentered) Gravity.CENTER_HORIZONTAL else Gravity.START
+        previewStackedTime.gravity = alignGravity
+        previewStackedSolar.gravity = alignGravity
+        previewStackedLunar.gravity = alignGravity
+        previewStackedWeather.gravity = alignGravity
 
         previewSplitTime.text = nowStr
         previewSplitSolar.text = LunarCalendar.formatSolarCompact(today)
